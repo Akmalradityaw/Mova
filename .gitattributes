@@ -1,0 +1,15 @@
+# Auto-detect semua file teks dan paksa penggunaan LF
+* text=auto eol=lf
+
+# File PHP Core & Script Execution
+*.php text eol=lf
+verse text eol=lf
+bin/server.php text eol=lf
+
+# Asset Gambar
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.svg text eol=lf

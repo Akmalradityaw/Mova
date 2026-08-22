@@ -1,0 +1,38 @@
+# Environment
+.env
+.env.backup
+.env.*.local
+
+# Vendor & Dependencies
+/vendor
+node_modules/
+
+# Storage & Runtime
+/storage/app/*
+/storage/cache/*
+/storage/compiled/*
+/storage/logs/*
+/storage/framework/sessions/*
+
+# Gitkeep Exceptions (Tetap Lacak Structure Folder)
+!/storage/app/.gitkeep
+!/storage/cache/.gitkeep
+!/storage/compiled/.gitkeep
+!/storage/logs/.gitkeep
+!/storage/framework/sessions/.gitkeep
+
+# IDE & OS
+.idea/
+.vscode/
+*.sublime-*
+.DS_Store
+Thumbs.db
+
+# Database SQLite
+*.sqlite
+*.sqlite-journal
+*.db
+
+# Artifacts & Archives
+mova_remember=*
+*.zip
