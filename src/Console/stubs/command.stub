@@ -1,0 +1,10 @@
+<?php
+
+namespace App\UseCases\Commands;
+
+class {{ class }}
+{
+    public function __construct(
+        // Add DTO properties here
+    ) {}
+}

@@ -1,0 +1,13 @@
+<?php
+
+namespace Database\Seeders;
+
+use Mova\Database\Seeder;
+
+class {{ class }} extends Seeder
+{
+    public function run(): void
+    {
+        // Add seed data here
+    }
+}
