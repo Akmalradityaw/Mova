@@ -1,0 +1,24 @@
+<?php
+
+namespace App\DTOs;
+
+class {{ class }}
+{
+    public function __construct(
+        // Define your properties here
+    ) {}
+
+    public static function fromArray(array $data): self
+    {
+        return new self(
+            // Map array to properties
+        );
+    }
+
+    public function toArray(): array
+    {
+        return [
+            // Map properties to array
+        ];
+    }
+}

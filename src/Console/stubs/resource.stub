@@ -1,0 +1,15 @@
+<?php
+
+namespace App\Presenters\Resources;
+
+use Mova\Http\Resources\JsonResource;
+
+class {{ class }} extends JsonResource
+{
+    public function toArray(): array
+    {
+        return [
+            // Transform model/data ke array response
+        ];
+    }
+}

@@ -1,0 +1,19 @@
+<?php
+
+namespace App\UseCases\Commands;
+
+use App\Entities\{{ entity }};
+use App\Repositories\{{ entity }}Repository;
+
+class {{ class }}
+{
+    public function __construct(
+        private {{ entity }}Repository $repository
+    ) {}
+
+    public function handle({{ entity }}Command $command): {{ entity }}
+    {
+        // Implementasi business logic di sini
+        return new {{ entity }}();
+    }
+}

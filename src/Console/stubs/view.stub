@@ -1,0 +1,4 @@
+{{-- resources/views/{{ path }}.glass.php --}}
+
+<h1>{{ heading }}</h1>
+<p>Template view untuk <strong>{{ path }}</strong></p>
