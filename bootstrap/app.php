@@ -42,6 +42,8 @@ $providers = [
     \Mova\Providers\EventServiceProvider::class,
     \Mova\Providers\QueueServiceProvider::class,
     \Mova\Providers\StorageServiceProvider::class,
+    \Mova\Providers\CacheServiceProvider::class,
+    \Mova\Providers\TenantServiceProvider::class,
     \Mova\Providers\ViewServiceProvider::class,
     \Mova\Providers\RouteServiceProvider::class,
 ];

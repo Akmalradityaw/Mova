@@ -112,6 +112,16 @@ if (!function_exists('config')) {
     }
 }
 
+if (!function_exists('db')) {
+    /**
+     * Get default database connection.
+     */
+    function db(): \Mova\Database\Connection
+    {
+        return app('db');
+    }
+}
+
 if (!function_exists('view')) {
     /**
      * Render view .glass.
@@ -195,5 +205,51 @@ if (!function_exists('queue')) {
     function queue(): \Mova\Queue\Dispatcher
     {
         return app('queue');
+    }
+}
+
+if (!function_exists('cache')) {
+    /**
+     * Get cache instance or value from cache.
+     */
+    function cache(?string $key = null, mixed $default = null): mixed
+    {
+        $cache = app('cache');
+
+        if ($key === null) {
+            return $cache;
+        }
+
+        return $cache->get($key, $default);
+    }
+}
+
+if (!function_exists('method_field')) {
+    /**
+     * Render hidden _method input for HTTP verb spoofing in forms.
+     */
+    function method_field(string $method): string
+    {
+        return '<input type="hidden" name="_method" value="' . htmlspecialchars(strtoupper($method), ENT_QUOTES, 'UTF-8') . '">';
+    }
+}
+
+if (!function_exists('tenant')) {
+    /**
+     * Get tenant manager instance.
+     */
+    function tenant(): \Mova\Database\TenantManager
+    {
+        return app('tenant');
+    }
+}
+
+if (!function_exists('tenant_prefix')) {
+    /**
+     * Key prefix isolating cache/session entries per tenant.
+     */
+    function tenant_prefix(?string $tenant = null): string
+    {
+        return tenant()->prefix($tenant);
     }
 }

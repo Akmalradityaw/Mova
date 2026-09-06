@@ -35,6 +35,8 @@ if (!function_exists('app_boot')) {
             \Mova\Providers\EventServiceProvider::class,
             \Mova\Providers\QueueServiceProvider::class,
             \Mova\Providers\StorageServiceProvider::class,
+            \Mova\Providers\CacheServiceProvider::class,
+            \Mova\Providers\TenantServiceProvider::class,
         ];
 
         foreach ($providers as $provider) {
