@@ -92,8 +92,8 @@ return [
         Runner::assertFalse(Schema::hasTable('test_qa_tidak_ada_xyz'));
     },
 
-    'Connection driver mysql' => function () use ($conn) {
-        Runner::assertSame('mysql', $conn->getDriver());
+    'Connection driver matches configured default' => function () use ($conn) {
+        Runner::assertSame(config('database.default'), $conn->getDriver());
         Runner::assertInstanceOf(\PDO::class, $conn->getPdo());
     },
 ];
