@@ -71,11 +71,12 @@ class Router
                     $this->namedRoutes[$route->getName()] = $route->getUri();
                 }
 
-                // Resolve route middleware aliases
-                $routeMiddleware = array_map(
-                    fn($alias) => $this->kernel?->getRouteMiddleware($alias) ?? $alias,
-                    $route->getMiddleware()
-                );
+                // Resolve route middleware aliases, preserving `alias:param,...` syntax.
+                $routeMiddleware = array_map(function ($entry) {
+                    [$alias, $paramString] = array_pad(explode(':', $entry, 2), 2, null);
+                    $class = $this->kernel?->getRouteMiddleware($alias) ?? $alias;
+                    return $paramString !== null ? $class . ':' . $paramString : $class;
+                }, $route->getMiddleware());
 
                 $core = function (Request $request) use ($route, $params) {
                     return $this->executeAction($route->getAction(), $request, $params);
