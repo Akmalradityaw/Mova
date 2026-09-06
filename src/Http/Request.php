@@ -25,6 +25,15 @@ class Request
         $this->server = $_SERVER;
         $this->method = strtoupper($_SERVER['REQUEST_METHOD'] ?? 'GET');
         $this->uri = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
+
+        // HTTP verb spoofing for HTML forms: <input name="_method" value="PUT">
+        // paired with the @method('PUT') view directive.
+        if ($this->method === 'POST' && isset($this->body['_method'])) {
+            $spoofed = strtoupper(trim((string) $this->body['_method']));
+            if (in_array($spoofed, ['PUT', 'PATCH', 'DELETE'], true)) {
+                $this->method = $spoofed;
+            }
+        }
     }
 
     public function method(): string
@@ -66,14 +75,33 @@ class Request
         return $_COOKIE[$key] ?? $default;
     }
 
-    public function file(string $key): ?array
+    public function file(string $key): ?UploadedFile
     {
-        return $_FILES[$key] ?? null;
+        if (!isset($_FILES[$key]) || !is_array($_FILES[$key])) {
+            return null;
+        }
+
+        return new UploadedFile($_FILES[$key]);
     }
 
     public function hasFile(string $key): bool
     {
-        return isset($_FILES[$key]) && $_FILES[$key]['error'] !== UPLOAD_ERR_NO_FILE;
+        return $this->file($key)?->isValid() ?? false;
+    }
+
+    /**
+     * All uploaded files as name => UploadedFile pairs.
+     */
+    public function allFiles(): array
+    {
+        $files = [];
+        foreach ($_FILES as $key => $file) {
+            if (is_array($file)) {
+                $files[$key] = new UploadedFile($file);
+            }
+        }
+
+        return $files;
     }
 
     public function setParams(array $params): void
@@ -119,7 +147,9 @@ class Request
 
     public function validate(array $rules): array
     {
-        $validator = new Validator($this->all(), $rules);
+        // Merge uploaded files so `file` / `mimes` rules can validate them
+        // and controllers receive UploadedFile instances from validated().
+        $validator = new Validator(array_merge($this->all(), $this->allFiles()), $rules);
 
         if ($validator->fails()) {
             $this->errors = $validator->errors();

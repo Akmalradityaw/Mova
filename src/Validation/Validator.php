@@ -2,12 +2,27 @@
 
 namespace Mova\Validation;
 
+use Mova\Http\UploadedFile;
+
 class Validator
 {
     protected array $data;
     protected array $rules;
     protected array $errors = [];
     protected array $validated = [];
+
+    /**
+     * Custom rule extensions: name => callable($field, $value, $params, $validator).
+     * The callable must return true on success or an error message string.
+     *
+     * @var array<string, callable>
+     */
+    protected static array $extensions = [];
+
+    public static function extend(string $rule, callable $callback): void
+    {
+        static::$extensions[strtolower($rule)] = $callback;
+    }
 
     public function __construct(array $data, array $rules)
     {
@@ -25,12 +40,18 @@ class Validator
             $rules = $this->parseRules($ruleString);
             $value = $this->data[$field] ?? null;
 
+            // 'sometimes': only validate this field when it is present and non-empty.
+            // Example: 'sometimes|alpha|max:5' validates only if a value was given.
+            if (in_array('sometimes', $rules, true) && ($value === null || $value === '')) {
+                continue;
+            }
+
             foreach ($rules as $rule) {
                 [$ruleName, $params] = $this->parseRule($rule);
 
-                // Skip if the rule is 'sometimes' and the field is empty
-                if ($ruleName === 'sometimes' && ($value === null || $value === '')) {
-                    continue 2; // Skip all rules for this field
+                // 'sometimes' is a marker only — no validation logic of its own.
+                if ($ruleName === 'sometimes') {
+                    continue;
                 }
 
                 // Skip if the field is nullable and the value is null
@@ -43,10 +64,15 @@ class Validator
 
                 if (method_exists($this, $method)) {
                     $result = $this->$method($field, $value, $params);
-                    if ($result !== true) {
-                        $this->errors[$field][] = $result;
-                        break; // Stop validating this field after the first error
-                    }
+                } elseif (isset(static::$extensions[strtolower($ruleName)])) {
+                    $result = (static::$extensions[strtolower($ruleName)])($field, $value, $params, $this);
+                } else {
+                    continue; // Unknown marker (e.g. sometimes) — no validation logic.
+                }
+
+                if ($result !== true) {
+                    $this->errors[$field][] = is_string($result) ? $result : "{$field} is invalid.";
+                    break; // Stop validating this field after the first error
                 }
 
                 // Store the validated value
@@ -111,11 +137,41 @@ class Validator
     protected function validateMax(string $field, mixed $value, array $params): true|string
     {
         $max = (int) ($params[0] ?? 0);
+
+        // Uploaded files: max is kilobytes.
+        if ($value instanceof UploadedFile) {
+            if ($value->getSize() > $max * 1024) {
+                return "{$field} may not be greater than {$max} kilobytes.";
+            }
+            return true;
+        }
+
         if (is_string($value) && strlen($value) > $max) {
             return "{$field} may not be more than {$max} characters.";
         }
         if (is_numeric($value) && $value > $max) {
             return "{$field} may not be greater than {$max}.";
+        }
+        return true;
+    }
+
+    protected function validateFile(string $field, mixed $value, array $params): true|string
+    {
+        if ($value === null || $value === '') return true;
+        if (!$value instanceof UploadedFile || !$value->isValid()) {
+            return "{$field} must be a valid uploaded file.";
+        }
+        return true;
+    }
+
+    protected function validateMimes(string $field, mixed $value, array $params): true|string
+    {
+        if ($value === null || $value === '') return true;
+        if (!$value instanceof UploadedFile) {
+            return "{$field} must be a file.";
+        }
+        if (!in_array($value->extension(), array_map('strtolower', $params), true)) {
+            return "{$field} must be a file of type: " . implode(', ', $params) . ".";
         }
         return true;
     }
