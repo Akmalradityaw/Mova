@@ -98,6 +98,66 @@ class View
         $content = preg_replace('/@guest\b/', '<?php if (auth()->guest()): ?>', $content);
         $content = preg_replace('/@endguest\b/', '<?php endif; ?>', $content);
 
+        // @role('admin') ... @endrole
+        $content = preg_replace_callback(
+            '/@role\(\s*[\'"]([^\'"]+)[\'"]\s*\)/',
+            function ($matches) {
+                $role = var_export($matches[1], true);
+
+                return "<?php if (auth()->check() && auth()->hasRole({$role})): ?>";
+            },
+            $content
+        );
+        $content = preg_replace('/@endrole\b/', '<?php endif; ?>', $content);
+
+        // @can('posts.edit') ... @endcan
+        $content = preg_replace_callback(
+            '/@can\(\s*[\'"]([^\'"]+)[\'"]\s*\)/',
+            function ($matches) {
+                $permission = var_export($matches[1], true);
+
+                return "<?php if (auth()->check() && auth()->can({$permission})): ?>";
+            },
+            $content
+        );
+        $content = preg_replace('/@endcan\b/', '<?php endif; ?>', $content);
+
+        // @foreach ($items as $item) ... @endforeach
+        $content = preg_replace('/@foreach\s*\((.+)\)/', '<?php foreach ($1): ?>', $content);
+        $content = preg_replace('/@endforeach\b/', '<?php endforeach; ?>', $content);
+
+        // @for ($i = 0; $i < 3; $i++) ... @endfor
+        $content = preg_replace('/@for\s*\((.+)\)/', '<?php for ($1): ?>', $content);
+        $content = preg_replace('/@endfor\b/', '<?php endfor; ?>', $content);
+
+        // @while (...) ... @endwhile
+        $content = preg_replace('/@while\s*\((.+)\)/', '<?php while ($1): ?>', $content);
+        $content = preg_replace('/@endwhile\b/', '<?php endwhile; ?>', $content);
+
+        // @method('PUT') → hidden _method field for HTTP verb spoofing
+        $content = preg_replace_callback(
+            '/@method\(\s*[\'"]([^\'"]+)[\'"]\s*\)/',
+            function ($matches) {
+                $method = var_export(strtoupper($matches[1]), true);
+
+                return "<?php echo method_field({$method}); ?>";
+            },
+            $content
+        );
+
+        // @dump($var) → var_dump without halting; @dd($var) → dump and halt
+        $content = preg_replace_callback(
+            '/@(dump|dd)\(\s*(.+?)\s*\)/',
+            function ($matches) {
+                if ($matches[1] === 'dd') {
+                    return "<?php var_dump({$matches[2]}); exit; ?>";
+                }
+
+                return "<?php var_dump({$matches[2]}); ?>";
+            },
+            $content
+        );
+
         // @error('field') ... @enderror → wrap body in a check for that field
         $content = preg_replace_callback(
             '/@error\(\s*[\'"]([a-zA-Z0-9_.-]+)[\'"]\s*\)(.*?)@enderror/s',
