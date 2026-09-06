@@ -25,7 +25,7 @@ class Schema
 
     public static function create(string $table, callable $callback): void
     {
-        $blueprint = new Blueprint($table);
+        $blueprint = new Blueprint($table, static::getConnection()->getDriver());
         $callback($blueprint);
 
         $sql = $blueprint->toSql();

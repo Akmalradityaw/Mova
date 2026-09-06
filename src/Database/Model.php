@@ -2,16 +2,42 @@
 
 namespace Mova\Database;
 
+use Mova\Database\Relations\BelongsTo;
+use Mova\Database\Relations\HasMany;
+use Mova\Database\Relations\Relation;
+
 class Model
 {
     protected string $table = '';
     protected string $primaryKey = 'id';
     protected array $fillable = [];
     protected array $attributes = [];
+    protected array $relations = [];
 
     public static function query(): QueryBuilder
     {
         return new QueryBuilder(Schema::getConnection(), (new static())->getTable());
+    }
+
+    /**
+     * Start a query that hydrates models and eager-loads relations.
+     */
+    public static function with(string|array $relations): QueryBuilder
+    {
+        return static::query()->setModel(static::class)->with($relations);
+    }
+
+    /**
+     * Hydrate a model instance from a database row.
+     */
+    public static function newFromBuilder(array $attributes): static
+    {
+        $model = new static();
+        foreach ($attributes as $key => $value) {
+            $model->{$key} = $value;
+        }
+
+        return $model;
     }
 
     public function getTable(): string
@@ -65,7 +91,63 @@ class Model
 
     public function __get(string $key): mixed
     {
-        return $this->attributes[$key] ?? null;
+        if (array_key_exists($key, $this->attributes)) {
+            return $this->attributes[$key];
+        }
+
+        if (array_key_exists($key, $this->relations)) {
+            return $this->relations[$key];
+        }
+
+        // Lazy-load relation methods, e.g. $book->author.
+        if (method_exists($this, $key)) {
+            $relation = $this->$key();
+
+            if (!$relation instanceof Relation) {
+                throw new \LogicException(
+                    "Method [{$key}] must return a Relation instance to be used as a dynamic property."
+                );
+            }
+
+            return $this->relations[$key] = $relation->getFor($this);
+        }
+
+        return null;
+    }
+
+    public function __isset(string $key): bool
+    {
+        return array_key_exists($key, $this->attributes)
+            || array_key_exists($key, $this->relations);
+    }
+
+    // ─── Relations ──────────────────────────
+
+    public function setRelation(string $name, mixed $value): static
+    {
+        $this->relations[$name] = $value;
+
+        return $this;
+    }
+
+    public function getRelation(string $name, mixed $default = null): mixed
+    {
+        return $this->relations[$name] ?? $default;
+    }
+
+    public function getRelations(): array
+    {
+        return $this->relations;
+    }
+
+    public function belongsTo(string $related, ?string $foreignKey = null, string $ownerKey = 'id'): BelongsTo
+    {
+        return new BelongsTo(Schema::getConnection(), $this, $related, $foreignKey, $ownerKey);
+    }
+
+    public function hasMany(string $related, ?string $foreignKey = null, string $localKey = 'id'): HasMany
+    {
+        return new HasMany(Schema::getConnection(), $this, $related, $foreignKey, $localKey);
     }
 
     // ─── Save ───────────────────────────────
