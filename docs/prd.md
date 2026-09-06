@@ -3,7 +3,7 @@
 
 **Document Version**: 1.0
 **Date**: Q3 2026
-**Product**: MOVA v0.9.0 (Pre-stable)
+**Product**: MOVA v1.0.0 (Stable)
 **Product Owner**: Hexaverse Technology (Hexatech)
 **Author**: Akmal Raditya Wijaya
 
@@ -104,8 +104,9 @@ Directives that must be supported:
 - Condition: `@if/@elseif/@else/@endif`.
 - Loops: `@foreach`, `@for`, `@while`.
 - Auth: `@auth/@endauth`, `@guest/@endguest`.
+- RBAC: `@role('admin')/@endrole`, `@can('posts.edit')/@endcan`.
 - Others: `@csrf`, `@method('PUT')`, `@include`, `@error/@enderror`,
-  `@dump`, `@dd`, `@env/@endenv`.
+  `@dump`, `@dd`, `@env/@endenv`, `@old('field')`.
 
 ### 7.3 Routing
 - Basic HTTP verbs: `get`, `post`, `put`, `delete`.
@@ -113,22 +114,32 @@ Directives that must be supported:
 - Automatic resource controller (7 CRUD routes via `Route::resource`).
 - Named routes with the `route()` helper.
 - Route groups with middleware.
+- Parameterized route middleware (`role:admin,editor`, `can:posts.edit`).
+- Route middleware aliases: `web`, `auth`, `guest`, `role`, `can`, `tenant`.
 
 ### 7.4 Database
 - Native support: MySQL, PostgreSQL, MariaDB (production), SQLite
   (development/testing).
-- Query builder with method chaining (`where`, `orderBy`, `limit`, `get`).
+- Query builder with method chaining (`where`, `whereIn`, `orderBy`,
+  `limit`, `get`, `paginate`).
 - Basic operations: `all()`, `find()`, `findOrFail()`, `create()`,
   `update()`, `delete()`.
-- Migration system with rollback and seeding.
-- Multi-tenant connection support.
+- Model relations (`belongsTo`/`hasMany`) with `with()` eager loading
+  (constant queries, N+1-proof) and lazy loading via dynamic properties.
+- Atomic `Connection::transaction()` (map and list formats).
+- Migration system with rollback and seeding; driver-aware schema
+  (`id()`/`unique()` compile per MySQL/SQLite/PostgreSQL).
+- Active multi-tenancy: subdomain/header/fixed resolvers, per-tenant
+  databases, `migrate*`/`db:seed --tenant=ID`.
 
 ### 7.5 Validation
 Built-in rules: `required`, `email`, `min:N`, `max:N`, `numeric`, `alpha`,
-`alpha_num`, `confirmed`, `unique:table`, `exists:table`.
+`alpha_num`, `confirmed`, `unique:table`, `exists:table`, `sometimes`,
+`nullable`, `file`, `mimes:...`. Custom rules via `Validator::extend()`.
+File uploads validate through `UploadedFile` (`isValid/store/extension`).
 
 ### 7.6 CLI (`verse`)
-- **Basic**: `version`, `list`, `--help`.
+- **Basic**: `version`, `list`, `welcome`, `help <cmd>`.
 - **Dev server**: `start` (default port 8000, custom `--port`), alias `serve`.
 - **Scaffolding**: `make:model` (with `-mcsr` flag), `make:controller`
   (with `--resource`), `make:migration`, `make:middleware`, `make:view`.
@@ -136,13 +147,17 @@ Built-in rules: `required`, `email`, `min:N`, `max:N`, `numeric`, `alpha`,
   `make:event`, `make:dto`, `make:enum`, `make:resource`.
 - **Database**: `migrate`, `migrate:fresh` (with `--seed`),
   `migrate:rollback` (with `--step`), `migrate:status`, `db:seed`
-  (with `--class`).
-- **Tinker (REPL)**: `tinker` (with `--no-format`); interactive helpers
-  `app()`, `session()`, `db()`, `model()`.
-- **Utility**: `route:list`, `cache:clear`, `config:cache`, `optimize`.
+  (with `--class`) — all with `--tenant=ID` for tenant databases.
+- **Tinker (REPL)**: `tinker` (with `--no-format` and `--exec="...;"`
+  one-shot mode; piped stdin supported); helpers `$app`, `db()`,
+  `session()`, `cache()`, `tenant()`, `auth()`.
+- **Utility**: `route:list`, `cache:clear`, `config:cache`, `optimize`,
+  `test`, `key:generate`.
 
 ### 7.7 Security
-- Built-in RBAC (Role-Based Access Control).
+- Built-in RBAC (Role-Based Access Control): config-driven roles with
+  `*` wildcard, `Gate`, `HasRoles` trait, `role:`/`can:` middleware,
+  `@role`/`@can` directives.
 - SQL injection protection in the query builder.
 - Automatic XSS protection in `.glass` (escaped echo by default).
 - CSRF protection (the `@csrf` directive).
@@ -153,7 +168,7 @@ Standard directory structure (`app/Entities`, `app/UseCases`,
 `app/Domain/{Events,Listeners}`, `app/DTOs`, `app/Enums`,
 `app/ValueObjects`, `resources/views`, `config`,
 `database/{migrations,seeders}`, `routes`, `bootstrap`, `storage`, `tests`,
-`public`, `.env`).
+`public`, `docs/`, `CHANGELOG.md`, `.env`).
 
 ---
 
@@ -213,14 +228,15 @@ distinguish commercial vs non-commercial use of MOVA Core.
 
 | Version | Timeline | Feature |
 |---|---|---|
-| v0.9.0  | Now           | Current pre-stable — CLI, generators, DB, routing, |
-|         |               | view engine, dev server, migration, seeder, tinker |
-| v1.0.0  | Q4 2026       | Advanced PRD features: validation (§7.5), full view |
-|         |               | directives (§7.2 @if/@foreach/@include), RBAC+CSRF |
-|         |               | (§7.7), active multi-tenant (§7.4) |
-| v1.1.0  | Q2 2027       | Queue system, event dispatcher, auth scaffold |
-| v1.2.0  | Q3 2027       | Native WebSocket support |
-| v1.3.0  | Q1 2028       | GraphQL native integration |
+| v1.0.0  | Now           | Stable — RBAC, active multi-tenant, model relations + |
+|         |               | eager loading, cache layer, DB transactions, file |
+|         |               | uploads, custom validation rules, full .glass directives |
+| v1.1.0  | Q4 2026       | Async queue drivers, PHPUnit/Pest integration, API |
+|         |               | resources, belongsToMany, hidden model attributes, |
+|         |               | rate limiting, down/up mode |
+| v1.2.0  | Q2 2027       | Auth scaffold generator, conditional validation rules |
+| v1.3.0  | Q3 2027       | Native WebSocket support |
+| v1.4.0  | Q1 2028       | GraphQL native integration |
 | v2.0.0  | Q3 2028       | Full async support (Swoole/RoadRunner) |
 
 ---
@@ -228,9 +244,9 @@ distinguish commercial vs non-commercial use of MOVA Core.
 ## 12. Success Metrics (Suggested)
 
 The source document does not explicitly mention success metrics. The
-following metrics are suggested for tracking after the v0.9.0 release:
+following metrics are suggested for tracking after the v1.0.0 release:
 
-- Number of new installs via Composer/Packagist per month (after v0.9.0
+- Number of new installs via Composer/Packagist per month (after v1.0.0
   release).
 - Number of organizations with active commercial licenses.
 - Average onboarding time for new developers (from install to running
@@ -251,8 +267,8 @@ following metrics are suggested for tracking after the v0.9.0 release:
   the boundaries of "non-commercial" use so it is not ambiguous for users.
 - **No independent performance data yet**: the "Performance: High" claim
   needs public benchmark support.
-- **WebSocket & GraphQL** are planned for v2.1.0 & v2.2.0 — not part of
-  the current v0.9.0. This is a roadmap commitment, not a current feature
+- **WebSocket & GraphQL** are planned for v1.3.0 & v1.4.0 — not part of
+  the current v1.0.0. This is a roadmap commitment, not a current feature
   gap.
 
 ---
