@@ -79,6 +79,35 @@ class Connection
         return $stmt->rowCount();
     }
 
+    /**
+     * Run queries atomically. Accepts an associative map
+     * ["SQL" => [params]] and/or a list of ["SQL", [params]] pairs —
+     * the list format allows running the same statement multiple times,
+     * which a keyed map cannot express (duplicate keys collapse).
+     */
+    public function transaction(array $queries): bool
+    {
+        $this->pdo->beginTransaction();
+        try {
+            foreach ($queries as $query => $params) {
+                if (is_int($query)) {
+                    if (is_array($params)) {
+                        [$query, $params] = [$params[0], $params[1] ?? []];
+                    } else {
+                        $query = (string) $params;
+                        $params = [];
+                    }
+                }
+                $this->statement($query, (array) $params);
+            }
+            $this->pdo->commit();
+            return true;
+        } catch (\Throwable) {
+            $this->pdo->rollBack();
+            return false;
+        }
+    }
+
     public function fetch(string $query, array $params = []): ?array
     {
         $stmt = $this->statement($query, $params);
