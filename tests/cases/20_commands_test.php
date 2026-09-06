@@ -58,10 +58,10 @@ return [
         recursive_rmdir(storage_path('test-tmp/stub-gen'));
     },
 
-    'command version -> exit 0, output v0.9.0' => function () {
+    'command version -> exit 0, output v1.0.0' => function () {
         [$exit, $out] = verse_cli('version');
         Runner::assertSame(0, $exit, 'version exit code');
-        Runner::assertStringContains('0.9.0', $out);
+        Runner::assertStringContains('1.0.0', $out);
         Runner::assertStringContains('MOVA FRAMEWORK', $out);
     },
 

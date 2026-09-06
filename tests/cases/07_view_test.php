@@ -22,7 +22,7 @@ return [
         $content = view('welcome');
         Runner::assertStringContains('<!DOCTYPE html>', $content);
         Runner::assertStringContains('MOVA', $content);
-        Runner::assertStringContains('v0.9.0', $content);
+        Runner::assertStringContains('v1.0.0', $content);
     },
 
     'view() helper data is escaped ({{ }})' => function () {

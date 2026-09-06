@@ -14,8 +14,8 @@ use Mova\Tests\Runner;
 $app = app_boot(false);
 
 return [
-    'Application VERSION = 0.9.0' => function () {
-        Runner::assertSame('0.9.0', Application::VERSION);
+    'Application VERSION = 1.0.0' => function () {
+        Runner::assertSame('1.0.0', Application::VERSION);
     },
 
     'getInstance() returns Application' => function () {
@@ -53,7 +53,6 @@ return [
     'config() reads config/database.php' => function () use ($app) {
         $driver = $app->config('database.default');
         Runner::assertSame(env('DB_CONNECTION', 'mysql'), $driver);
-        Runner::assertSame('mysql', $driver);
     },
 
     'config() dot-notation returns default if not present' => function () use ($app) {

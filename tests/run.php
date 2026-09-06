@@ -27,7 +27,7 @@ $filter = isset($argv[1]) ? strtolower($argv[1]) : '';
 // ─── Header ────────────────────────────────
 
 echo "\n";
-echo "  \033[42;30;1m MOVA TEST SUITE \033[0m \033[36;1mv0.9.0\033[0m  \033[90mzero-dependency runner\033[0m\n";
+echo "  \033[42;30;1m MOVA TEST SUITE \033[0m \033[36;1mv1.0.0\033[0m  \033[90mzero-dependency runner\033[0m\n";
 echo "\n";
 
 // ─── Discover cases ────────────────────────
