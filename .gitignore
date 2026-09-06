@@ -35,4 +35,5 @@ Thumbs.db
 
 # Artifacts & Archives
 mova_remember=*
-*.zip.codegraph/
+*.zip
+.codegraph/
