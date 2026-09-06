@@ -11,6 +11,8 @@ class QueryBuilder
     protected ?int $limit = null;
     protected ?int $offset = null;
     protected array $params = [];
+    protected ?string $modelClass = null;
+    protected array $with = [];
 
     public function __construct(Connection $connection, string $table)
     {
@@ -21,6 +23,36 @@ class QueryBuilder
     public function where(string $column, string $operator, mixed $value): self
     {
         $this->wheres[] = ["`{$column}` {$operator} ?", $value];
+        return $this;
+    }
+
+    public function whereIn(string $column, array $values): self
+    {
+        if (empty($values)) {
+            $this->wheres[] = ['1 = 0', []];
+            return $this;
+        }
+
+        $placeholders = implode(', ', array_fill(0, count($values), '?'));
+        $this->wheres[] = ["`{$column}` IN ({$placeholders})", array_values($values)];
+        return $this;
+    }
+
+    /**
+     * Hydrate results into models of the given class.
+     */
+    public function setModel(?string $class): self
+    {
+        $this->modelClass = $class;
+        return $this;
+    }
+
+    /**
+     * Relations to eager-load when hydrating models.
+     */
+    public function with(string|array $relations): self
+    {
+        $this->with = array_merge($this->with, (array) $relations);
         return $this;
     }
 
@@ -44,21 +76,37 @@ class QueryBuilder
         return $this;
     }
 
-    public function count(): int
+    /**
+     * Flatten where bindings (a where may bind one value or a list).
+     */
+    protected function whereParams(): array
     {
-        $sql = "SELECT COUNT(*) as aggregate FROM `{$this->table}`";
         $params = [];
-
-        if (!empty($this->wheres)) {
-            $conditions = [];
-            foreach ($this->wheres as $where) {
-                $conditions[] = $where[0];
-                $params[] = $where[1];
+        foreach ($this->wheres as $where) {
+            foreach ((array) $where[1] as $value) {
+                $params[] = $value;
             }
-            $sql .= " WHERE " . implode(' AND ', $conditions);
         }
 
-        $result = $this->connection->fetch($sql, $params);
+        return $params;
+    }
+
+    protected function whereClause(): string
+    {
+        if (empty($this->wheres)) {
+            return '';
+        }
+
+        $conditions = array_map(fn ($where) => $where[0], $this->wheres);
+
+        return ' WHERE ' . implode(' AND ', $conditions);
+    }
+
+    public function count(): int
+    {
+        $sql = "SELECT COUNT(*) as aggregate FROM `{$this->table}`" . $this->whereClause();
+
+        $result = $this->connection->fetch($sql, $this->whereParams());
 
         return (int) ($result['aggregate'] ?? 0);
     }
@@ -81,17 +129,7 @@ class QueryBuilder
 
     public function get(): array
     {
-        $sql = "SELECT * FROM `{$this->table}`";
-        $params = [];
-
-        if (!empty($this->wheres)) {
-            $conditions = [];
-            foreach ($this->wheres as $where) {
-                $conditions[] = $where[0];
-                $params[] = $where[1];
-            }
-            $sql .= " WHERE " . implode(' AND ', $conditions);
-        }
+        $sql = "SELECT * FROM `{$this->table}`" . $this->whereClause();
 
         if (!empty($this->orderBy)) {
             $sql .= " ORDER BY " . implode(', ', $this->orderBy);
@@ -105,14 +143,52 @@ class QueryBuilder
             $sql .= " OFFSET {$this->offset}";
         }
 
-        return $this->connection->fetchAll($sql, $params);
+        $rows = $this->connection->fetchAll($sql, $this->whereParams());
+
+        if ($this->modelClass === null) {
+            return $rows;
+        }
+
+        $models = [];
+        foreach ($rows as $row) {
+            $models[] = ($this->modelClass)::newFromBuilder($row);
+        }
+        $this->eagerLoadRelations($models);
+
+        return $models;
     }
 
-    public function first(): ?array
+    public function first(): mixed
     {
         $this->limit(1);
         $results = $this->get();
         return $results[0] ?? null;
+    }
+
+    /**
+     * Load requested relations for hydrated models, one query per relation.
+     */
+    protected function eagerLoadRelations(array $models): void
+    {
+        if (empty($models) || empty($this->with) || $this->modelClass === null) {
+            return;
+        }
+
+        $sample = $models[0];
+
+        foreach ($this->with as $name) {
+            if (!method_exists($sample, $name)) {
+                throw new \RuntimeException("Relation [{$name}] is not defined on [{$this->modelClass}].");
+            }
+
+            $relation = $sample->$name();
+
+            if (!$relation instanceof \Mova\Database\Relations\Relation) {
+                throw new \LogicException("Relation method [{$name}] must return a Relation instance.");
+            }
+
+            $relation->setConnection($this->connection)->eagerLoad($models, $name);
+        }
     }
 
     public function insert(array $data): string
@@ -141,36 +217,15 @@ class QueryBuilder
             $params[] = $value;
         }
 
-        $sql = "UPDATE `{$this->table}` SET " . implode(', ', $sets);
-        $conditions = [];
+        $sql = "UPDATE `{$this->table}` SET " . implode(', ', $sets) . $this->whereClause();
 
-        foreach ($this->wheres as $where) {
-            $conditions[] = $where[0];
-            $params[] = $where[1];
-        }
-
-        if (!empty($conditions)) {
-            $sql .= " WHERE " . implode(' AND ', $conditions);
-        }
-
-        return $this->connection->execute($sql, $params);
+        return $this->connection->execute($sql, array_merge($params, $this->whereParams()));
     }
 
     public function delete(): int
     {
-        $sql = "DELETE FROM `{$this->table}`";
-        $params = [];
-        $conditions = [];
+        $sql = "DELETE FROM `{$this->table}`" . $this->whereClause();
 
-        foreach ($this->wheres as $where) {
-            $conditions[] = $where[0];
-            $params[] = $where[1];
-        }
-
-        if (!empty($conditions)) {
-            $sql .= " WHERE " . implode(' AND ', $conditions);
-        }
-
-        return $this->connection->execute($sql, $params);
+        return $this->connection->execute($sql, $this->whereParams());
     }
 }
