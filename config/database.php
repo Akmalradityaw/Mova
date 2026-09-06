@@ -39,9 +39,17 @@ return [
             'driver'    => env('DB_TENANT_CONNECTION', 'mysql'),
             'host'      => env('DB_TENANT_HOST', '127.0.0.1'),
             'port'      => env('DB_TENANT_PORT', '3306'),
-            'database'  => env('DB_TENANT_DATABASE', 'mova_tenant'),
+            'database'  => env('DB_TENANT_DATABASE', 'mova_tenant_{tenant}'),
             'username'  => env('DB_TENANT_USERNAME', 'root'),
             'password'  => env('DB_TENANT_PASSWORD', ''),
+            // When the tenant driver is sqlite, this path wins over
+            // `database` above (supports the {tenant} placeholder).
+            'sqlite_path' => env('DB_TENANT_SQLITE_PATH', null),
+            // Tenant resolution behaviour (see TenantManager).
+            'enabled'   => env('MULTI_TENANT', false),
+            'resolver'  => env('TENANT_RESOLVER', 'subdomain'), // subdomain|header|fixed
+            'header'    => 'X-Tenant-ID',
+            'default'   => env('TENANT_DEFAULT', 'public'),
         ],
     ],
     

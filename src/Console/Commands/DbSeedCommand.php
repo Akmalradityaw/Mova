@@ -9,7 +9,7 @@ use Mova\Database\Migrator;
 class DbSeedCommand extends BaseCommand
 {
     protected string $signature = 'db:seed';
-    protected string $description = 'Run database seeder (--class=SeederName)';
+    protected string $description = 'Run database seeder (--class=SeederName --tenant=ID)';
 
     public function execute(Input $input): int
     {
@@ -28,13 +28,13 @@ class DbSeedCommand extends BaseCommand
         $host = $_ENV['DB_HOST'] ?? env('DB_HOST', '127.0.0.1');
         $port = $_ENV['DB_PORT'] ?? env('DB_PORT', '3306');
 
-        $this->line('');
-        $this->line("  \033[42;30;1m MOVA DB SEED \033[0m {$M}v{$version}{$R}  {$S}[{$driver} ➔ {$host}:{$port} / {$dbName}]{$R}");
-        $this->line('');
-
         // Reuse auto-connect & verification from MigrateCommand
         $migrateCmd = new MigrateCommand($this->app);
-        $db = $migrateCmd->ensureDatabaseConnection($driver, $dbName, $host, $port);
+        [$db, $target] = $migrateCmd->resolveConnection($input, $driver, $dbName, $host, $port);
+
+        $this->line('');
+        $this->line("  \033[42;30;1m MOVA DB SEED \033[0m {$M}v{$version}{$R}  {$S}[{$target}]{$R}");
+        $this->line('');
 
         if (!$db) {
             return 1;

@@ -9,7 +9,7 @@ use Mova\Database\Migrator;
 class MigrateCommand extends BaseCommand
 {
     protected string $signature = 'migrate';
-    protected string $description = 'Run all database migrations';
+    protected string $description = 'Run all database migrations (--tenant=ID for tenant DB)';
 
     public function execute(Input $input): int
     {
@@ -26,13 +26,14 @@ class MigrateCommand extends BaseCommand
         $host = $_ENV['DB_HOST'] ?? env('DB_HOST', '127.0.0.1');
         $port = $_ENV['DB_PORT'] ?? env('DB_PORT', '3306');
 
+        // ─── 1. Resolve connection (default DB or --tenant) ────────
+        [$db, $target] = $this->resolveConnection($input, $driver, $dbName, $host, $port);
+
         // ─── Header UI & Metadata Badge ──────────────────────────────
         $this->line('');
-        $this->line("  \033[42;30;1m MOVA MIGRATE \033[0m {$M}v{$version}{$R}  {$S}[{$driver} ➔ {$host}:{$port} / {$dbName}]{$R}");
+        $this->line("  \033[42;30;1m MOVA MIGRATE \033[0m {$M}v{$version}{$R}  {$S}[{$target}]{$R}");
         $this->line('');
 
-        // ─── 1. Verify Connection & Auto-Create DB ──────────────────
-        $db = $this->ensureDatabaseConnection($driver, $dbName, $host, $port);
         if (!$db) {
             return 1;
         }
@@ -80,6 +81,52 @@ class MigrateCommand extends BaseCommand
         $this->line('');
 
         return 0;
+    }
+
+    /**
+     * Display label for the migration target (default DB or tenant).
+     */
+    public function targetLabel(Input $input, string $driver, string $dbName, string $host, string $port): string
+    {
+        $tenant = $input->option('tenant');
+
+        if ($tenant !== null && $tenant !== '') {
+            return "tenant '{$tenant}'";
+        }
+
+        return "{$driver} ➔ {$host}:{$port} / {$dbName}";
+    }
+
+    /**
+     * Resolve the database connection, honoring --tenant=<id> which
+     * switches to the tenant database via TenantManager.
+     *
+     * @return array{0: mixed, 1: string} [Connection|null, target label]
+     */
+    public function resolveConnection(Input $input, string $driver, string $dbName, string $host, string $port): array
+    {
+        $tenant = $input->option('tenant');
+
+        if ($tenant !== null && $tenant !== '') {
+            try {
+                $manager = $this->app->make('tenant');
+            } catch (\Throwable) {
+                $manager = new \Mova\Database\TenantManager($this->app);
+            }
+
+            try {
+                $manager->switchTo((string) $tenant);
+
+                return [$manager->connection(), "tenant '{$tenant}'"];
+            } catch (\Throwable $e) {
+                $this->line("  \033[41;37;1m ERROR \033[0m " . $e->getMessage());
+                $this->line('');
+
+                return [null, "tenant '{$tenant}'"];
+            }
+        }
+
+        return [$this->ensureDatabaseConnection($driver, $dbName, $host, $port), "{$driver} ➔ {$host}:{$port} / {$dbName}"];
     }
 
     /**
