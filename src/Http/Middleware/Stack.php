@@ -29,11 +29,14 @@ class Stack
     {
         $pipeline = array_reduce(
             array_reverse($this->middleware),
-            function (callable $next, string $middlewareClass) {
-                return function (Request $request) use ($next, $middlewareClass) {
+            function (callable $next, string $middlewareEntry) {
+                return function (Request $request) use ($next, $middlewareEntry) {
+                    // Support `Class:param1,param2` entries.
+                    [$class, $paramString] = array_pad(explode(':', $middlewareEntry, 2), 2, '');
+                    $params = $paramString === '' ? [] : explode(',', $paramString);
                     /** @var Middleware $middleware */
-                    $middleware = $this->container->make($middlewareClass);
-                    return $middleware->handle($request, $next);
+                    $middleware = $this->container->make($class);
+                    return $middleware->handle($request, $next, ...$params);
                 };
             },
             $core

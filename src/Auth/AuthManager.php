@@ -9,6 +9,7 @@ class AuthManager
     protected Application $app;
     protected SessionGuard $guard;
     protected $provider;
+    protected ?Gate $gate = null;
 
     public function __construct(Application $app, SessionGuard $guard)
     {
@@ -69,5 +70,26 @@ class AuthManager
     public function id(): int|string|null
     {
         return $this->guard->id();
+    }
+
+    /**
+     * Check the current (or given) user has a role.
+     */
+    public function hasRole(string $role, mixed $user = null): bool
+    {
+        return $this->gate()->hasRole($user ?? $this->user(), $role);
+    }
+
+    /**
+     * Check the current (or given) user has a permission.
+     */
+    public function can(string $permission, mixed $user = null): bool
+    {
+        return $this->gate()->can($user ?? $this->user(), $permission);
+    }
+
+    protected function gate(): Gate
+    {
+        return $this->gate ??= new Gate($this->app);
     }
 }
