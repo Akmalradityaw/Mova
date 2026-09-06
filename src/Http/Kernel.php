@@ -18,6 +18,9 @@ class Kernel
         'web'   => \App\Http\Middleware\WebMiddleware::class,
         'auth'  => \App\Http\Middleware\AuthMiddleware::class,
         'guest' => \App\Http\Middleware\GuestMiddleware::class,
+        'role'  => \App\Http\Middleware\RoleMiddleware::class,
+        'can'   => \App\Http\Middleware\PermissionMiddleware::class,
+        'tenant' => \App\Http\Middleware\ResolveTenantMiddleware::class,
     ];
 
     public function __construct(Container $container)

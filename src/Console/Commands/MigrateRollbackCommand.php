@@ -9,7 +9,7 @@ use Mova\Database\Migrator;
 class MigrateRollbackCommand extends BaseCommand
 {
     protected string $signature = 'migrate:rollback';
-    protected string $description = 'Rollback last migration (--step=N)';
+    protected string $description = 'Rollback last migration (--step=N --tenant=ID)';
 
     public function execute(Input $input): int
     {
@@ -27,12 +27,12 @@ class MigrateRollbackCommand extends BaseCommand
         $host = $_ENV['DB_HOST'] ?? env('DB_HOST', '127.0.0.1');
         $port = $_ENV['DB_PORT'] ?? env('DB_PORT', '3306');
 
-        $this->line('');
-        $this->line("  \033[43;30;1m MOVA ROLLBACK \033[0m {$M}v{$version}{$R}  {$D}rolling back {$step} batch step(s){$R}");
-        $this->line('');
-
         $migrateCmd = new MigrateCommand($this->app);
-        $db = $migrateCmd->ensureDatabaseConnection($driver, $dbName, $host, $port);
+        [$db, $target] = $migrateCmd->resolveConnection($input, $driver, $dbName, $host, $port);
+
+        $this->line('');
+        $this->line("  \033[43;30;1m MOVA ROLLBACK \033[0m {$M}v{$version}{$R}  {$D}rolling back {$step} batch step(s) [{$target}]{$R}");
+        $this->line('');
 
         if (!$db) {
             return 1;

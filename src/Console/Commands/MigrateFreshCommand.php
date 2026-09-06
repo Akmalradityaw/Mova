@@ -9,7 +9,7 @@ use Mova\Database\Migrator;
 class MigrateFreshCommand extends BaseCommand
 {
     protected string $signature = 'migrate:fresh';
-    protected string $description = 'Drop all tables + re-migrate';
+    protected string $description = 'Drop all tables + re-migrate (--tenant=ID for tenant DB)';
 
     public function execute(Input $input): int
     {
@@ -29,8 +29,12 @@ class MigrateFreshCommand extends BaseCommand
         $host = $_ENV['DB_HOST'] ?? env('DB_HOST', '127.0.0.1');
         $port = $_ENV['DB_PORT'] ?? env('DB_PORT', '3306');
 
+        // Resolve connection first (default DB or --tenant)
+        $migrateCmd = new MigrateCommand($this->app);
+        [$db, $target] = $migrateCmd->resolveConnection($input, $driver, $dbName, $host, $port);
+
         $this->line('');
-        $this->line("  \033[41;37;1m MOVA MIGRATE FRESH \033[0m {$M}v{$version}{$R}  {$S}[{$driver} ➔ {$host}:{$port} / {$dbName}]{$R}");
+        $this->line("  \033[41;37;1m MOVA MIGRATE FRESH \033[0m {$M}v{$version}{$R}  {$S}[{$target}]{$R}");
         $this->line('');
 
         // Protection: Do not allow dropping DB in Production environment without --force
@@ -41,15 +45,11 @@ class MigrateFreshCommand extends BaseCommand
             return 1;
         }
 
-        if (!$this->confirm("  \033[31;1m[ WARNING ] This action will DELETE ALL TABLES in database '{$dbName}'. Continue?\033[0m")) {
+        if (!$this->confirm("  \033[31;1m[ WARNING ] This action will DELETE ALL TABLES in {$target}. Continue?\033[0m")) {
             $this->line("  {$S}Operation cancelled by user.{$R}");
             $this->line('');
             return 0;
         }
-
-        // Verify connection & auto-create if DB is missing
-        $migrateCmd = new MigrateCommand($this->app);
-        $db = $migrateCmd->ensureDatabaseConnection($driver, $dbName, $host, $port);
 
         if (!$db) {
             return 1;

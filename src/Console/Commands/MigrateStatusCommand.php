@@ -9,7 +9,7 @@ use Mova\Database\Migrator;
 class MigrateStatusCommand extends BaseCommand
 {
     protected string $signature = 'migrate:status';
-    protected string $description = 'Show status of all migrations';
+    protected string $description = 'Show status of all migrations (--tenant=ID for tenant DB)';
 
     public function execute(Input $input): int
     {
@@ -26,12 +26,12 @@ class MigrateStatusCommand extends BaseCommand
         $host = $_ENV['DB_HOST'] ?? env('DB_HOST', '127.0.0.1');
         $port = $_ENV['DB_PORT'] ?? env('DB_PORT', '3306');
 
-        $this->line('');
-        $this->line("  \033[42;30;1m MOVA MIGRATE STATUS \033[0m {$M}v{$version}{$R}  {$S}[{$driver} ➔ {$host}:{$port} / {$dbName}]{$R}");
-        $this->line('');
-
         $migrateCmd = new MigrateCommand($this->app);
-        $db = $migrateCmd->ensureDatabaseConnection($driver, $dbName, $host, $port);
+        [$db, $target] = $migrateCmd->resolveConnection($input, $driver, $dbName, $host, $port);
+
+        $this->line('');
+        $this->line("  \033[42;30;1m MOVA MIGRATE STATUS \033[0m {$M}v{$version}{$R}  {$S}[{$target}]{$R}");
+        $this->line('');
 
         if (!$db) {
             return 1;

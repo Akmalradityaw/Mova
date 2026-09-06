@@ -5,19 +5,28 @@ namespace Mova\Database;
 class Blueprint
 {
     protected string $table;
+    protected string $driver;
     protected array $columns = [];
     protected array $indexes = [];
 
-    public function __construct(string $table)
+    public function __construct(string $table, string $driver = 'mysql')
     {
         $this->table = $table;
+        $this->driver = $driver;
     }
 
     // ─── Column Types ───────────────────────
 
     public function id(string $column = 'id'): self
     {
-        $this->columns[] = "`{$column}` BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY";
+        // SQLite only auto-generates keys for exactly `INTEGER PRIMARY KEY`
+        // (a BIGINT PRIMARY KEY accepts NULL instead of auto-incrementing),
+        // and PostgreSQL uses BIGSERIAL — so compile per driver.
+        $this->columns[] = match ($this->driver) {
+            'sqlite' => "`{$column}` INTEGER PRIMARY KEY AUTOINCREMENT",
+            'pgsql' => "`{$column}` BIGSERIAL PRIMARY KEY",
+            default => "`{$column}` BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY",
+        };
         return $this;
     }
 
@@ -92,7 +101,10 @@ class Blueprint
         if (!empty($this->columns)) {
             preg_match('/`([^`]+)`/', end($this->columns), $matches);
             if (isset($matches[1])) {
-                $this->indexes[] = "UNIQUE KEY `{$matches[1]}_unique` (`{$matches[1]}`)";
+                // `UNIQUE KEY name (...)` is MySQL-only; SQLite/PostgreSQL use `UNIQUE (...)`.
+                $this->indexes[] = $this->driver === 'mysql'
+                    ? "UNIQUE KEY `{$matches[1]}_unique` (`{$matches[1]}`)"
+                    : "UNIQUE (`{$matches[1]}`)";
             }
         }
         return $this;

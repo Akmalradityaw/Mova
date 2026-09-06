@@ -10,7 +10,7 @@ class Application
      * MOVA Framework version.
      * Single source of truth — edit here to bump the version.
      */
-    public const VERSION = '0.9.0';
+    public const VERSION = '1.0.0';
 
     protected static ?Application $instance = null;
     protected Container $container;
